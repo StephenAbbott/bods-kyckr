@@ -104,22 +104,79 @@ class KyckrIndividual:
         )
 
 
+def _as_optional_bool(value: object) -> bool | None:
+    """Coerce an API value to a tri-state boolean.
+
+    An absent key (``None``) stays ``None`` — "the source did not say" — rather
+    than collapsing to ``False``.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "yes", "y", "1"}:
+            return True
+        if lowered in {"false", "no", "n", "0"}:
+            return False
+        return None
+    return bool(value)
+
+
+def _as_float(value: object) -> float | None:
+    """Coerce an API value to a float, returning None when not numeric."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 @dataclass
 class KyckrShareholdingSummary:
-    """Summary of a shareholding relationship."""
+    """Summary of a shareholding relationship.
+
+    ``is_beneficially_held`` and ``is_jointly_held`` are tri-state on purpose.
+    ``None`` means the API did not tell us, which is NOT the same as the API
+    telling us ``false``. Defaulting an absent field to ``False`` would emit
+    ``beneficialOwnershipOrControl: false`` — a positive claim that the holder
+    is holding for someone else's benefit — on the strength of silence. BODS
+    treats an omitted flag as "not stated"; that is what we want here.
+
+    The range fields mirror the shape Kyckr uses on the enhanced-profile
+    endpoint (``percentageIsRange`` / ``percentageLowerLimit`` /
+    ``percentageUpperLimit``) for registers that publish banded holdings rather
+    than exact percentages.
+    """
 
     percentage: float | None = None
-    is_jointly_held: bool = False
-    is_beneficially_held: bool = False
+    is_jointly_held: bool | None = None
+    is_beneficially_held: bool | None = None
+    percentage_is_range: bool = False
+    percentage_lower_limit: float | None = None
+    percentage_upper_limit: float | None = None
 
     @classmethod
     def from_api_dict(cls, data: dict | None) -> KyckrShareholdingSummary | None:
         if not data:
             return None
+        lower = _as_float(data.get("percentageLowerLimit"))
+        upper = _as_float(data.get("percentageUpperLimit"))
+        is_range = bool(data.get("percentageIsRange"))
+        # Treat the presence of limits as a range even when the flag is absent:
+        # the flag is documented on the enhanced profile, but the UBO endpoint
+        # shape is not final.
+        if lower is not None or upper is not None:
+            is_range = True
         return cls(
-            percentage=data.get("percentage"),
-            is_jointly_held=data.get("isJointlyHeld", False),
-            is_beneficially_held=data.get("isBeneficiallyHeld", False),
+            percentage=_as_float(data.get("percentage")),
+            is_jointly_held=_as_optional_bool(data.get("isJointlyHeld")),
+            is_beneficially_held=_as_optional_bool(data.get("isBeneficiallyHeld")),
+            percentage_is_range=is_range,
+            percentage_lower_limit=lower,
+            percentage_upper_limit=upper,
         )
 
 
