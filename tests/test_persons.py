@@ -9,7 +9,9 @@ class TestBuildPersonNames:
         result = _build_person_names(sample_individual)
         assert len(result) == 1
         assert result[0]["fullName"] == "MARK CONSTANTINE"
-        assert result[0]["type"] == "individual"
+        # "legal", not "individual" — the BODS v0.4 nameType codelist is
+        # legal / translation / transliteration / former / alternative / birth.
+        assert result[0]["type"] == "legal"
         assert result[0]["givenName"] == "Mark"
         assert result[0]["familyName"] == "Constantine"
 

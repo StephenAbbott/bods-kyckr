@@ -47,14 +47,16 @@ def transform_company(
     company: KyckrCompany,
     config: PublisherConfig,
     retrieved_at: str | None = None,
+    statement_date: str | None = None,
 ) -> dict:
     """Transform a Kyckr company into a BODS entity statement."""
     rec_id = get_company_record_id(company)
+    stmt_date = statement_date or config.publication_date
 
     statement = {
-        "statementId": generate_statement_id(rec_id, config.publication_date, "new"),
+        "statementId": generate_statement_id(rec_id, stmt_date, "new"),
         "declarationSubject": rec_id,
-        "statementDate": config.publication_date,
+        "statementDate": stmt_date,
         "recordId": rec_id,
         "recordType": "entity",
         "recordStatus": "new",

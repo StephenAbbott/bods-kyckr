@@ -26,6 +26,7 @@ def transform_individual(
     individual: KyckrIndividual,
     config: PublisherConfig,
     retrieved_at: str | None = None,
+    statement_date: str | None = None,
 ) -> dict:
     """Transform a Kyckr individual into a BODS person statement.
 
@@ -33,11 +34,12 @@ def transform_individual(
     No date of birth, nationality, or address data is provided.
     """
     rec_id = person_record_id(individual.entity_id)
+    stmt_date = statement_date or config.publication_date
 
     statement = {
-        "statementId": generate_statement_id(rec_id, config.publication_date, "new"),
+        "statementId": generate_statement_id(rec_id, stmt_date, "new"),
         "declarationSubject": rec_id,
-        "statementDate": config.publication_date,
+        "statementDate": stmt_date,
         "recordId": rec_id,
         "recordType": "person",
         "recordStatus": "new",
@@ -62,8 +64,12 @@ def _build_person_names(individual: KyckrIndividual) -> list[dict]:
     if not individual.name or not individual.name.strip():
         return []
 
+    # BODS v0.4 nameType codelist is: legal, translation, transliteration,
+    # former, alternative, birth. "individual" is not a member — it was being
+    # emitted here and failed schema validation, which went unnoticed because
+    # the compliance suite was silently skipping (see tests/test_bods_compliance).
     name: dict = {
-        "type": "individual",
+        "type": "legal",
         "fullName": individual.name.strip(),
     }
 
