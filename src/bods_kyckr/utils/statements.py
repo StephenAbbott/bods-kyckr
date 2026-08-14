@@ -56,6 +56,44 @@ def build_source(
     return source
 
 
+def build_transformation_annotation(
+    pointer: str,
+    description: str,
+    creation_date: str | None = None,
+    transformed_content: str | None = None,
+) -> dict:
+    """Build a BODS ``annotations`` entry recording a transformation.
+
+    Kyckr hands us both halves of every normalised value — the register's own
+    wording and Kyckr's normalised form. Emitting only the normalised half
+    throws away the ability to see where the normalisation intervened, so each
+    lossy or non-obvious transformation gets an annotation pointing at the
+    field it produced.
+
+    ``pointer`` is an RFC6901 JSON Pointer into the statement, e.g.
+    ``/recordDetails/interests/0/type``. ``description`` should state what the
+    source actually said, in the source's own words.
+    """
+    annotation: dict = {
+        "statementPointerTarget": pointer,
+        "motivation": "transformation",
+        "description": description,
+    }
+    if creation_date:
+        annotation["creationDate"] = creation_date
+    if transformed_content:
+        annotation["transformedContent"] = transformed_content
+    return annotation
+
+
+def annotate(statement: dict, annotation: dict | None) -> dict:
+    """Append an annotation to a statement, creating the array if needed."""
+    if not annotation:
+        return statement
+    statement.setdefault("annotations", []).append(annotation)
+    return statement
+
+
 def clean_statement(statement: dict) -> dict:
     """Remove None values and empty collections from a BODS statement.
 

@@ -21,6 +21,7 @@ from bods_kyckr.transform.relationships import (
     infer_person_relationships,
     transform_association,
 )
+from bods_kyckr.utils.dates import normalize_date, normalize_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,23 @@ class BODSPipeline:
         4. Relationship statements from inferred person relationships
         """
         statements: list[dict] = []
-        retrieved_at = hierarchy.timestamp
+
+        # Three distinct clocks, per the BODS dates guidance:
+        #   statementDate   — when the source claimed this was true. For a
+        #                     consolidating service the guidance points at "the
+        #                     date on which several sources of information were
+        #                     resolved to make a coherent claim": when Kyckr
+        #                     assembled the case, not when we happened to run.
+        #   retrievedAt     — when the data was obtained from the source.
+        #   publicationDate — when we published it (config, defaults to today).
+        #
+        # Deriving statementDate from the case timestamp also makes statement
+        # IDs stable: re-running over an unchanged input file now reproduces the
+        # same IDs instead of minting fresh ones every calendar day.
+        retrieved_at = normalize_datetime(hierarchy.timestamp) or hierarchy.timestamp
+        statement_date = (
+            normalize_date(hierarchy.timestamp) or self.config.publication_date
+        )
 
         # Build entity_id -> record_id mapping for relationship resolution
         entity_id_to_record_id: dict[str, str] = {}
@@ -113,7 +130,9 @@ class BODSPipeline:
             entity_id_to_record_id[company.entity_id] = rec_id
 
             if rec_id not in self._emitted_record_ids:
-                stmt = transform_company(company, self.config, retrieved_at)
+                stmt = transform_company(
+                    company, self.config, retrieved_at, statement_date
+                )
                 statements.append(stmt)
                 self._emitted_record_ids.add(rec_id)
 
@@ -123,21 +142,31 @@ class BODSPipeline:
             entity_id_to_record_id[individual.entity_id] = rec_id
 
             if rec_id not in self._emitted_record_ids:
-                stmt = transform_individual(individual, self.config, retrieved_at)
+                stmt = transform_individual(
+                    individual, self.config, retrieved_at, statement_date
+                )
                 statements.append(stmt)
                 self._emitted_record_ids.add(rec_id)
 
         # 3. Explicit association relationships
         for association in hierarchy.associations:
             stmt = transform_association(
-                association, entity_id_to_record_id, self.config, retrieved_at
+                association,
+                entity_id_to_record_id,
+                self.config,
+                retrieved_at,
+                statement_date,
             )
             if stmt:
                 statements.append(stmt)
 
         # 4. Inferred person relationships
         inferred = infer_person_relationships(
-            hierarchy, entity_id_to_record_id, self.config, retrieved_at
+            hierarchy,
+            entity_id_to_record_id,
+            self.config,
+            retrieved_at,
+            statement_date,
         )
         statements.extend(inferred)
 

@@ -27,8 +27,10 @@ from bods_kyckr.transform.interests import (
     map_inferred_person_interest,
 )
 from bods_kyckr.utils.statements import (
+    annotate,
     build_publication_details,
     build_source,
+    build_transformation_annotation,
     clean_statement,
 )
 
@@ -43,6 +45,7 @@ def transform_association(
     entity_id_to_record_id: dict[str, str],
     config: PublisherConfig,
     retrieved_at: str | None = None,
+    statement_date: str | None = None,
 ) -> dict | None:
     """Transform a Kyckr association into a BODS relationship statement.
 
@@ -62,13 +65,12 @@ def transform_association(
         return None
 
     rel_rec_id = relationship_record_id(subject_rec_id, interested_party_rec_id)
+    stmt_date = statement_date or config.publication_date
 
     statement = {
-        "statementId": generate_statement_id(
-            rel_rec_id, config.publication_date, "new"
-        ),
+        "statementId": generate_statement_id(rel_rec_id, stmt_date, "new"),
         "declarationSubject": subject_rec_id,
-        "statementDate": config.publication_date,
+        "statementDate": stmt_date,
         "recordId": rel_rec_id,
         "recordType": "relationship",
         "recordStatus": "new",
@@ -76,11 +78,31 @@ def transform_association(
             "isComponent": False,
             "subject": subject_rec_id,
             "interestedParty": interested_party_rec_id,
-            "interests": [map_association_interest(association)],
+            # An association is a single edge in Kyckr's hierarchy, so the
+            # interest it describes is held directly between these two parties.
+            # (Rolled-up, through-the-chain percentages are a different thing —
+            # see infer_person_relationships.)
+            "interests": [map_association_interest(association, "direct")],
         },
         "publicationDetails": build_publication_details(config),
         "source": build_source(config, retrieved_at=retrieved_at),
     }
+
+    # The register's own words for the role, preserved next to the BODS code
+    # they were mapped onto.
+    if association.relationship_type and association.relationship_type.strip():
+        annotate(
+            statement,
+            build_transformation_annotation(
+                pointer="/recordDetails/interests/0/type",
+                description=(
+                    "Mapped from the relationship type reported by the source: "
+                    "'{}'".format(association.relationship_type.strip())
+                ),
+                creation_date=config.publication_date,
+                transformed_content=statement["recordDetails"]["interests"][0]["type"],
+            ),
+        )
 
     return clean_statement(statement)
 
@@ -92,6 +114,9 @@ def transform_inferred_person_relationship(
     is_ubo: bool,
     config: PublisherConfig,
     retrieved_at: str | None = None,
+    direct_or_indirect: str = "unknown",
+    percentage_is_rollup: bool = False,
+    statement_date: str | None = None,
 ) -> dict:
     """Transform an inferred person-to-company relationship into a BODS relationship.
 
@@ -100,13 +125,12 @@ def transform_inferred_person_relationship(
     """
     person_rec_id = person_record_id(individual.entity_id)
     rel_rec_id = relationship_record_id(parent_company_record_id, person_rec_id)
+    stmt_date = statement_date or config.publication_date
 
     statement = {
-        "statementId": generate_statement_id(
-            rel_rec_id, config.publication_date, "new"
-        ),
+        "statementId": generate_statement_id(rel_rec_id, stmt_date, "new"),
         "declarationSubject": parent_company_record_id,
-        "statementDate": config.publication_date,
+        "statementDate": stmt_date,
         "recordId": rel_rec_id,
         "recordType": "relationship",
         "recordStatus": "new",
@@ -114,11 +138,46 @@ def transform_inferred_person_relationship(
             "isComponent": False,
             "subject": parent_company_record_id,
             "interestedParty": person_rec_id,
-            "interests": [map_inferred_person_interest(percentage, is_ubo)],
+            "interests": [
+                map_inferred_person_interest(
+                    percentage, is_ubo, direct_or_indirect
+                )
+            ],
         },
         "publicationDetails": build_publication_details(config),
         "source": build_source(config, retrieved_at=retrieved_at),
     }
+
+    # This relationship was not stated by the source; it was reconstructed from
+    # the hierarchy's layer structure. Say so in the output rather than letting
+    # it read as a filed fact.
+    annotate(
+        statement,
+        build_transformation_annotation(
+            pointer="/recordDetails",
+            description=(
+                "Relationship inferred from the ownership hierarchy layers, not "
+                "stated explicitly by the source. The individual appears at "
+                "layer {} and was attached to the nearest company above them.".format(
+                    individual.layer
+                )
+            ),
+            creation_date=config.publication_date,
+        ),
+    )
+
+    if percentage_is_rollup and percentage is not None:
+        annotate(
+            statement,
+            build_transformation_annotation(
+                pointer="/recordDetails/interests/0/share",
+                description=(
+                    "Value is the source's rolled-up percentage across the "
+                    "ownership chain, not a directly held stake in this company."
+                ),
+                creation_date=config.publication_date,
+            ),
+        )
 
     return clean_statement(statement)
 
@@ -128,6 +187,7 @@ def infer_person_relationships(
     entity_id_to_record_id: dict[str, str],
     config: PublisherConfig,
     retrieved_at: str | None = None,
+    statement_date: str | None = None,
 ) -> list[dict]:
     """Infer person-to-company relationships from the hierarchy structure.
 
@@ -194,9 +254,19 @@ def infer_person_relationships(
         ubo = ubo_lookup.get(individual.entity_id)
         is_ubo = ubo is not None
 
-        # Use the individual's rollup percentage as the direct percentage
-        # since this is their direct holding in the parent company
+        # Whether the interest is held directly depends on how far up the
+        # hierarchy we had to walk to find a company. Adjacent layers mean a
+        # direct holding; a skipped layer means the person holds through at
+        # least one intermediate entity. Labelling everything "direct" — as
+        # this did previously — asserts a structure Kyckr never described.
+        direct_or_indirect = _direct_or_indirect(individual, parent_company)
+
+        # rollupPercentage is the stake aggregated along the whole chain. It is
+        # only equal to a directly held percentage when the person sits
+        # immediately below the company; otherwise it is explicitly a rollup and
+        # is annotated as such downstream.
         percentage = individual.rollup_percentage
+        percentage_is_rollup = direct_or_indirect != "direct"
 
         stmt = transform_inferred_person_relationship(
             individual=individual,
@@ -205,10 +275,38 @@ def infer_person_relationships(
             is_ubo=is_ubo,
             config=config,
             retrieved_at=retrieved_at,
+            direct_or_indirect=direct_or_indirect,
+            percentage_is_rollup=percentage_is_rollup,
+            statement_date=statement_date,
         )
         statements.append(stmt)
 
     return statements
+
+
+def _direct_or_indirect(
+    individual: KyckrIndividual,
+    parent_company: KyckrCompany,
+) -> str:
+    """Classify an inferred person→company interest against the BODS codelist.
+
+    Returns one of ``direct``, ``indirect`` or ``unknown``. ``unknown`` is a
+    real codelist value ("the interest may be direct or indirect") and is the
+    right answer when the hierarchy does not carry usable layer information —
+    better than guessing "direct".
+    """
+    person_layer = individual.layer
+    company_layer = parent_company.layer
+
+    if not person_layer or not company_layer:
+        return "unknown"
+
+    gap = person_layer - company_layer
+    if gap == 1:
+        return "direct"
+    if gap > 1:
+        return "indirect"
+    return "unknown"
 
 
 def _find_parent_company(

@@ -48,6 +48,44 @@ bods-kyckr batch /path/to/json/files/ -o output.jsonl
 | `--publication-date` | Publication date in `YYYY-MM-DD` format (defaults to today) |
 | `-v`, `--verbose` | Enable verbose logging |
 
+## Modelling decisions
+
+A few choices that are easy to get wrong when mapping a commercial KYB feed
+onto BODS:
+
+**Silence is not a "no".** `beneficialOwnershipOrControl` is emitted only when
+Kyckr actually states it. Where the API is silent the key is omitted, which BODS
+reads as "not stated". Defaulting it to `false` would assert that a holder holds
+shares for someone else's benefit — a nominee claim — purely because a field was
+absent. The same applies to Kyckr's `ultimateBeneficialOwners` array: appearing
+in it is a positive assertion, but not appearing in it is not the opposite, since
+the array only populates where a register filed structured UBO data.
+
+**Directors are `boardMember`.** BODS `appointmentOfBoard` means the absolute
+right to appoint and remove board members — an interest held *over* a company,
+not the fact of sitting on its board. BODS v0.4 added `boardMember` for the
+latter, which is more precise than the FATF `seniorManagingOfficial` fallback.
+
+**Partial dates are rounded, never guessed.** BODS date fields require
+`YYYY-MM-DD`, so a source that says "March 2022" is rounded to `2022-03-01` per
+the [BODS dates guidance](https://standard.openownership.org/en/main/standard/modelling/dates-guidance.html)
+(unknown day → first of month, unknown month → first of year). The rounding is
+reported by `normalize_date_with_precision` so callers can annotate it, and the
+free-text parser never fills a missing component from today's date.
+
+**Three clocks, kept apart.** `statementDate` is the Kyckr case timestamp (when
+the source resolved the claim), `source.retrievedAt` is when the data was
+obtained, and `publicationDetails.publicationDate` is when this pipeline
+published it. Deriving statement IDs from the case timestamp rather than the
+publication date also means re-running over unchanged input reproduces the same
+IDs instead of minting new ones daily.
+
+**Transformations are recorded.** Where a register's own wording is replaced by
+a BODS code — a role label becoming an `interestType`, a relationship inferred
+from hierarchy layers rather than stated — the statement carries a BODS
+`annotations` entry with `motivation: transformation` naming what the source
+actually said.
+
 ## Project Structure
 
 ```
