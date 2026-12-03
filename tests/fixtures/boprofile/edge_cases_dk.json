@@ -1,0 +1,129 @@
+{
+  "_payloadType": "BOProfile_v2",
+  "schemaVersion": "1.0.0",
+  "subject": {
+    "subjectType": "Entity",
+    "name": "Eksempel Holding ApS",
+    "registrationNumber": "12345678",
+    "jurisdiction": "DK",
+    "status": { "original": "NORMAL", "normalized": "Active" },
+    "legalForm": { "original": "Anpartsselskab", "normalized": "Private Limited Company" },
+    "incorporationDate": { "original": "2010", "normalized": null }
+  },
+  "registryInfo": {
+    "registryName": "Det Centrale Virksomhedsregister (CVR) – reelle ejere",
+    "dataAsOfDate": "2026-11-20T00:00:00Z",
+    "extractedAt": "2026-11-21T08:00:00Z"
+  },
+  "interestedParties": [
+    {
+      "partyId": "DK:4000000001",
+      "partyIdBasis": "RegisterIdentifier",
+      "partyType": "Individual",
+      "name": "Karin Eksempel",
+      "birthDate": { "original": "1975-02-14", "normalized": "1975-02-14" },
+      "birthYear": 1975,
+      "nationalities": ["DK", "SE"],
+      "countryOfResidence": "SE",
+      "notifiedDate": { "original": "2019-04-01", "normalized": "2019-04-01" },
+      "interests": [
+        {
+          "type": { "original": "Ejerandel 25-50%", "normalized": "Shareholding" },
+          "share": { "minimum": 25.00, "maximum": 50.00, "exclusiveMinimum": true, "exclusiveMaximum": false, "original": "25-50%" },
+          "directOrIndirect": { "original": "Direkte og indirekte", "normalized": "Both" },
+          "heldAs": "Self",
+          "hasSignificantControl": true,
+          "startDate": "2019-04-01T00:00:00Z"
+        },
+        {
+          "type": { "original": "Treugeber (Settlor), Trustee oder Protektor", "normalized": "Settlor" },
+          "directOrIndirect": { "original": null, "normalized": "Indirect" },
+          "heldAs": "Self",
+          "hasSignificantControl": true
+        }
+      ],
+      "restrictions": [
+        {
+          "type": { "original": "Konkurskarantæne", "normalized": "BusinessProhibition" },
+          "note": null,
+          "startDate": "2024-01-10",
+          "endDate": "2027-01-10"
+        }
+      ]
+    },
+    {
+      "partyId": "DK:12345678:3",
+      "partyIdBasis": "FilingPosition",
+      "partyType": "Individual",
+      "name": null,
+      "disclosure": { "status": "Suppressed", "reason": "Beskyttet person" },
+      "interests": [
+        {
+          "type": { "original": "Stemmerettigheder", "normalized": "VotingRights" },
+          "share": { "minimum": 10.00, "original": "mere end 10%" },
+          "directOrIndirect": { "original": null, "normalized": "Unknown" },
+          "hasSignificantControl": true
+        }
+      ]
+    },
+    {
+      "partyId": "DK:87654321",
+      "partyIdBasis": "RegisterIdentifier",
+      "partyType": "Entity",
+      "name": "Eksempel Nominee A/S",
+      "identifiers": [
+        { "type": "registrationNumber", "scheme": "Erhvervsstyrelsen", "value": "87654321", "jurisdiction": "DK" },
+        { "type": "LEI", "scheme": null, "value": "5299000000000000EX01", "jurisdiction": null }
+      ],
+      "address": {
+        "type": "Registered Address",
+        "fullAddress": "Eksempelvej 1, 1000 København K, Danmark",
+        "postcode": "1000",
+        "country": "Danmark",
+        "isoCode": "DK"
+      },
+      "interests": [
+        {
+          "type": { "original": "Nominee", "normalized": "Nominee" },
+          "share": { "exact": 15.5, "original": "15,5%" },
+          "shareClass": "A",
+          "directOrIndirect": { "original": null, "normalized": "Direct" },
+          "heldAs": "Nominee",
+          "hasSignificantControl": true,
+          "startDate": "2022-07-01T00:00:00Z",
+          "endDate": "2025-12-31T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "partyId": "DK:12345678:9",
+      "partyIdBasis": "FilingPosition",
+      "partyType": "Unknown",
+      "name": "Eksempel Fond",
+      "interests": [
+        {
+          "type": { "original": "Ukendt", "normalized": "UnknownInterest" }
+        }
+      ]
+    }
+  ],
+  "registerStatements": [
+    {
+      "type": { "original": "Der er uoverensstemmelser i selskabets oplysninger om reelle ejere", "normalized": "BeneficialOwnerDiscrepancy" },
+      "linkedPartyId": null,
+      "notifiedDate": { "original": "2026-10-02", "normalized": "2026-10-02" }
+    },
+    {
+      "type": { "original": "Personen er optaget på sanktionslisten", "normalized": "PersonSanctioned" },
+      "linkedPartyId": "DK:4000000001"
+    },
+    {
+      "type": { "original": "Registeret har ikke oplysninger", "normalized": "InformationUnknownToPublisher" },
+      "linkedPartyId": null
+    },
+    {
+      "type": { "original": "Ukendt erklæring", "normalized": "AuthorityDetailsDiffer" },
+      "linkedPartyId": "DK:99999999"
+    }
+  ]
+}

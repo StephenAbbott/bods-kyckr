@@ -6,10 +6,13 @@ workflow. Supports both JSON file input and (optionally) direct API access.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Iterator
 
+from bods_kyckr.boprofile.reader import is_bo_profile, read_bo_profiles
+from bods_kyckr.boprofile.transform import transform_profile
 from bods_kyckr.config import PublisherConfig
 from bods_kyckr.ingestion.json_reader import read_case_hierarchies, read_case_hierarchy
 from bods_kyckr.ingestion.models import KyckrCaseHierarchy
@@ -42,6 +45,7 @@ class BODSPipeline:
         self.config = config
         self.writer = BODSWriter(config.output_path, config.output_format)
         self._emitted_record_ids: set[str] = set()
+        self._emitted_statement_ids: set[str] = set()
 
     @property
     def statement_count(self) -> int:
@@ -74,6 +78,46 @@ class BODSPipeline:
             )
 
         return total
+
+    def process_file(self, filepath: Path | str, source: str = "auto") -> int:
+        """Process a file from either Kyckr input.
+
+        ``source`` is ``uboverify`` (a UBO Verify V2 case hierarchy),
+        ``boprofile`` (a UBO Register Profile, ``BOProfile_v2``) or ``auto``,
+        which reads the first record's ``_payloadType``.
+        """
+        if source == "auto":
+            source = "boprofile" if _looks_like_bo_profile(Path(filepath)) else "uboverify"
+        if source == "boprofile":
+            return self.process_bo_profile_file(filepath)
+        if source == "uboverify":
+            return self.process_json_file(filepath)
+        raise ValueError(f"Unknown source: {source!r}")
+
+    def process_bo_profile_file(self, filepath: Path | str) -> int:
+        """Process a file of one or more Kyckr BO profiles (``BOProfile_v2``)."""
+        filepath = Path(filepath)
+        logger.info("Processing BO profile file: %s", filepath)
+        total = 0
+        for profile in read_bo_profiles(filepath):
+            total += len(self.process_bo_profile(profile))
+        return total
+
+    def process_bo_profile(self, profile: dict) -> list[dict]:
+        """Transform one BO profile and write its statements.
+
+        A statement already written in this run (the same record, the same
+        register date) is not written twice. Returns the statements written.
+        """
+        statements = [
+            stmt for stmt in transform_profile(profile, self.config)
+            if stmt["statementId"] not in self._emitted_statement_ids
+        ]
+        self._emitted_statement_ids.update(s["statementId"] for s in statements)
+        self.writer.write_statements(statements)
+        subject = (profile.get("subject") or {}).get("name")
+        logger.info("Processed BO profile for %s: %d statements", subject, len(statements))
+        return statements
 
     def process_hierarchy(self, hierarchy: KyckrCaseHierarchy) -> list[dict]:
         """Process a single case hierarchy and write statements.
@@ -171,3 +215,22 @@ class BODSPipeline:
         statements.extend(inferred)
 
         return statements
+
+
+def _looks_like_bo_profile(filepath: Path) -> bool:
+    """Whether the first record in a file is a BO profile."""
+    with open(filepath, encoding="utf-8") as f:
+        if filepath.suffix == ".jsonl":
+            for line in f:
+                if line.strip():
+                    first = json.loads(line)
+                    break
+            else:
+                return False
+        else:
+            first = json.load(f)
+    if isinstance(first, list):
+        first = first[0] if first else None
+    return is_bo_profile(first) or (
+        isinstance(first, dict) and is_bo_profile(first.get("data"))
+    )

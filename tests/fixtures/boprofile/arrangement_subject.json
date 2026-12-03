@@ -1,0 +1,47 @@
+{
+  "_payloadType": "BOProfile_v2",
+  "schemaVersion": "1.0.0",
+  "subject": {
+    "subjectType": "Arrangement",
+    "name": "Fiducie Exemple",
+    "jurisdiction": "FR",
+    "addresses": []
+  },
+  "registryInfo": {
+    "registryName": "Registre des fiducies et trusts",
+    "dataAsOfDate": "2026-09-01T00:00:00Z",
+    "extractedAt": "2026-09-02T10:00:00Z"
+  },
+  "interestedParties": [
+    {
+      "partyId": "FR:b0b0b0b0b0b0b0b0",
+      "partyIdBasis": "DerivedDigest",
+      "partyType": "Individual",
+      "name": "Paul Exemple",
+      "birthYear": 1962,
+      "deceased": true,
+      "interests": [
+        {
+          "type": { "original": "Constituant", "normalized": "Settlor" },
+          "heldAs": "Self",
+          "trustDetails": { "trustName": "Fiducie Exemple", "trustType": "fiducie-gestion", "role": null }
+        }
+      ],
+      "ceasedDate": { "original": "2026-03-01", "normalized": "2026-03-01" }
+    },
+    {
+      "partyId": "FR:c1c1c1c1c1c1c1c1",
+      "partyIdBasis": "DerivedDigest",
+      "partyType": "Entity",
+      "name": "Fiduciaire Exemple SA",
+      "interests": [
+        {
+          "type": { "original": "Fiduciaire", "normalized": "Trustee" },
+          "heldAs": "Trust",
+          "hasSignificantControl": true
+        }
+      ]
+    }
+  ],
+  "registerStatements": []
+}

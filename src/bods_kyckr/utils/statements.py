@@ -32,13 +32,17 @@ def build_source(
     config: PublisherConfig,
     retrieved_at: str | None = None,
     description: str | None = None,
+    source_types: list[str] | None = None,
 ) -> dict:
     """Build the source object for a BODS statement.
 
-    Kyckr is a third-party aggregator of official register data.
+    Kyckr is a third-party aggregator of official register data. UBO Verify
+    output is Kyckr's own derived tree, so it is ``thirdParty`` alone; a BO
+    profile is a register's declaration relayed by Kyckr, so its caller passes
+    ``["officialRegister", "thirdParty"]``.
     """
     source: dict = {
-        "type": ["thirdParty"],
+        "type": list(source_types or ["thirdParty"]),
         "description": description or (
             "Kyckr UBO Verify - ownership data sourced from "
             "official company registers via Kyckr"
@@ -84,6 +88,20 @@ def build_transformation_annotation(
     if transformed_content:
         annotation["transformedContent"] = transformed_content
     return annotation
+
+
+def build_comment_annotation(pointer: str, description: str) -> dict:
+    """Build a BODS ``annotations`` entry with motivation ``commenting``.
+
+    Used for what a source says that BODS has no field for: a register
+    statement such as "no declaration filed", a party's disclosure status,
+    or the capacity an interest is held in.
+    """
+    return {
+        "statementPointerTarget": pointer,
+        "motivation": "commenting",
+        "description": description,
+    }
 
 
 def annotate(statement: dict, annotation: dict | None) -> dict:
