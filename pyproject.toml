@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bods-kyckr"
 version = "0.1.0"
-description = "Transform Kyckr UBO Verify V2 data into BODS v0.4 format"
+description = "Transform Kyckr UBO Verify V2 and UBO Register Profile data into BODS v0.4 format"
 requires-python = ">=3.9"
 dependencies = [
     "requests>=2.31",

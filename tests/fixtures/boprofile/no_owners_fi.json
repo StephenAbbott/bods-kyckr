@@ -1,0 +1,29 @@
+{
+  "_payloadType": "BOProfile_v2",
+  "schemaVersion": "1.0.0",
+  "subject": {
+    "subjectType": "Entity",
+    "name": "Esimerkki Oy",
+    "registrationNumber": "1234567-8",
+    "jurisdiction": "FI",
+    "status": { "original": "Rekisterissä", "normalized": "Active" },
+    "legalForm": { "original": "Osakeyhtiö", "normalized": "Private Limited Company" }
+  },
+  "registryInfo": {
+    "registryName": "Edunsaajarekisteri (PRH)",
+    "dataAsOfDate": null,
+    "extractedAt": "2026-11-30T12:30:00Z"
+  },
+  "interestedParties": [],
+  "registerStatements": [
+    {
+      "type": { "original": "The company has no beneficial owners (persons)", "normalized": "NoBeneficialOwners" },
+      "linkedPartyId": null,
+      "notifiedDate": { "original": "2024-05-02", "normalized": "2024-05-02" }
+    },
+    {
+      "type": { "original": "Pakollinen ilmoitus puuttuu", "normalized": "NotFiled" },
+      "linkedPartyId": null
+    }
+  ]
+}

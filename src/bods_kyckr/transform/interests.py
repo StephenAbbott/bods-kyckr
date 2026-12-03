@@ -28,11 +28,7 @@ logger = logging.getLogger(__name__)
 #     ``seniorManagingOfficial`` ("exercises control over the management of the
 #     entity"), which is the FATF senior-managing-official concept used as a
 #     fallback when no beneficial owner can be identified.
-#
-# NOTE FOR OPENCHECK: opencheck's CLAUDE.md records the rule "directors →
-# seniorManagingOfficial, not appointmentOfBoard". That rule predates the v0.4
-# ``boardMember`` code and is worth revisiting there. If the two repos must
-# agree today, change _DIRECTOR_INTEREST below to "seniorManagingOfficial".
+
 _DIRECTOR_INTEREST = "boardMember"
 
 RELATIONSHIP_TYPE_MAP: dict[str, str] = {
